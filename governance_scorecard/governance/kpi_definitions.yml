@@ -1,0 +1,333 @@
+# =============================================================================
+# ShopFast - Governance Scorecard - KPI registry (single source of truth)
+# Owner & Lead: maintains this file. Any change = pull request reviewed by the Lead.
+# Used by: Custodian pipeline (what to compute), Dashboard (targets/status),
+#          Quality & Privacy (KPI unit tests), docs/kpi_catalog.md (generated).
+# Conventions:
+#   - percentages are stored 0-100, hours as float, counts as int
+#   - higher_is_better : green if value >= target, amber if >= warn, else red
+#   - lower_is_better  : green if value <= target, amber if <= warn, else red
+# =============================================================================
+version: 1
+review_cadence: monthly            # targets are reviewed by the Lead every month
+
+roles:                              # replace names by the real team members
+  Owner & Lead:      {person: "TBD", escalates_to: "CDO"}
+  Steward:           {person: "TBD", escalates_to: "Owner & Lead"}
+  Custodian:         {person: "TBD", escalates_to: "Owner & Lead"}
+  Quality & Privacy: {person: "TBD", escalates_to: "Owner & Lead"}
+  CDO:               {person: "CDO", escalates_to: null}
+
+kpis:
+  # ------------------------------------------------------------- OWNERSHIP --
+  - id: OWN_01
+    name: Models with a named owner
+    dimension: ownership
+    definition: Share of dbt models that declare an owner in their meta block.
+    formula: "100 * count(models where meta.owner is not null) / count(models)"
+    numerator: models with meta.owner
+    denominator: all models in manifest.json
+    unit: pct
+    direction: higher_is_better
+    target: 100
+    warn: 90
+    owner: Steward
+    source: dbt manifest.json (nodes.*.meta.owner)
+    frequency: daily
+    drill_down: "list of models without meta.owner (scope = model)"
+    acts_when_red:
+      first_responder: Steward
+      action: Assign an owner in the model's schema.yml meta block.
+      sla_days: 5
+      escalate_to: Owner & Lead
+      escalate_after_days: 14
+
+  - id: OWN_02
+    name: Models with a named data steward
+    dimension: ownership
+    definition: Share of dbt models that declare a steward (day-to-day contact for quality questions).
+    formula: "100 * count(models where meta.steward is not null) / count(models)"
+    numerator: models with meta.steward
+    denominator: all models in manifest.json
+    unit: pct
+    direction: higher_is_better
+    target: 100
+    warn: 90
+    owner: Steward
+    source: dbt manifest.json (nodes.*.meta.steward)
+    frequency: daily
+    drill_down: "list of models without meta.steward"
+    acts_when_red:
+      first_responder: Steward
+      action: Add meta.steward to the model.
+      sla_days: 5
+      escalate_to: Owner & Lead
+      escalate_after_days: 14
+
+  # --------------------------------------------------------- DOCUMENTATION --
+  - id: DOC_01
+    name: Model description coverage
+    dimension: documentation
+    definition: Share of dbt models with a non-empty description.
+    formula: "100 * count(models where description != '') / count(models)"
+    numerator: models with a description
+    denominator: all models in manifest.json
+    unit: pct
+    direction: higher_is_better
+    target: 100
+    warn: 90
+    owner: Steward
+    source: dbt manifest.json (nodes.*.description)
+    frequency: daily
+    drill_down: "models with empty description"
+    acts_when_red:
+      first_responder: Steward
+      action: Write the model description in schema.yml (purpose, grain, source).
+      sla_days: 7
+      escalate_to: Owner & Lead
+      escalate_after_days: 14
+
+  - id: DOC_02
+    name: Column description coverage
+    dimension: documentation
+    definition: Share of columns (all models) with a non-empty description.
+    formula: "100 * count(columns where description != '') / count(columns)"
+    numerator: documented columns
+    denominator: all columns declared in manifest.json or catalog.json
+    unit: pct
+    direction: higher_is_better
+    target: 80
+    warn: 60
+    owner: Steward
+    source: dbt manifest.json + catalog.json
+    frequency: daily
+    drill_down: "per model, columns without description"
+    acts_when_red:
+      first_responder: Steward
+      action: Document the missing columns, starting with the models that have most gaps.
+      sla_days: 10
+      escalate_to: Owner & Lead
+      escalate_after_days: 21
+
+  # --------------------------------------------------------------- QUALITY --
+  - id: QUA_01
+    name: dbt test pass rate
+    dimension: quality
+    definition: Share of executed dbt tests that pass (warn counts as pass, error/fail as failure).
+    formula: "100 * count(results where status = 'pass') / count(results)"
+    numerator: passing dbt tests
+    denominator: executed dbt tests in run_results.json
+    unit: pct
+    direction: higher_is_better
+    target: 98
+    warn: 95
+    owner: Quality & Privacy
+    source: dbt run_results.json
+    frequency: daily
+    drill_down: "failing tests grouped by model"
+    acts_when_red:
+      first_responder: Quality & Privacy
+      action: Triage failing tests, open a fix ticket on the model, or correct the test if it is wrong.
+      sla_days: 3
+      escalate_to: Owner & Lead
+      escalate_after_days: 7
+
+  - id: QUA_02
+    name: Great Expectations success rate
+    dimension: quality
+    definition: Share of GX expectations that succeed in the latest validation results.
+    formula: "100 * count(expectations where success) / count(expectations)"
+    numerator: successful expectations
+    denominator: all evaluated expectations
+    unit: pct
+    direction: higher_is_better
+    target: 98
+    warn: 95
+    owner: Quality & Privacy
+    source: GX validation results (uncommitted/validations/*.json)
+    frequency: daily
+    drill_down: "failed expectations per table/column"
+    acts_when_red:
+      first_responder: Quality & Privacy
+      action: Identify the failing expectation, fix the data issue at the source or adjust the rule.
+      sla_days: 3
+      escalate_to: Owner & Lead
+      escalate_after_days: 7
+
+  - id: QUA_03
+    name: Duplicate primary-key rate
+    dimension: quality
+    definition: Share of rows whose primary key appears more than once (customers, orders, ...).
+    formula: "100 * count(rows with duplicated pk) / count(rows)"
+    numerator: rows with a duplicated primary key
+    denominator: total rows
+    unit: pct
+    direction: lower_is_better
+    target: 0
+    warn: 0.5
+    owner: Quality & Privacy
+    source: DuckDB / Postgres query on staging tables (or dbt unique tests)
+    frequency: daily
+    drill_down: "per table: number of duplicated keys (e.g. customers, orders)"
+    acts_when_red:
+      first_responder: Quality & Privacy
+      action: Deduplicate in the staging model and add a unique test on the key.
+      sla_days: 5
+      escalate_to: Owner & Lead
+      escalate_after_days: 14
+
+  - id: QUA_04
+    name: Orphan foreign-key rate
+    dimension: quality
+    definition: Share of child rows pointing to a parent that does not exist (e.g. orders -> customers).
+    formula: "100 * count(child rows without parent) / count(child rows)"
+    numerator: orphan child rows
+    denominator: child rows checked
+    unit: pct
+    direction: lower_is_better
+    target: 0
+    warn: 0.5
+    owner: Quality & Privacy
+    source: DuckDB / Postgres query, or dbt relationships tests
+    frequency: daily
+    drill_down: "per relationship (orders.customer_id -> customers, payments.order_id -> orders, ...)"
+    acts_when_red:
+      first_responder: Quality & Privacy
+      action: Find the origin of the orphans (late load, deleted parent) and fix or quarantine rows.
+      sla_days: 5
+      escalate_to: Owner & Lead
+      escalate_after_days: 14
+
+  - id: QUA_05
+    name: Standardised format rate
+    dimension: quality
+    definition: Share of values in key fields that follow the standard format (ISO dates, ISO-2 country codes, clean status values).
+    formula: "100 * count(values matching standard format) / count(non-null values checked)"
+    numerator: values in standard format
+    denominator: non-null values checked
+    unit: pct
+    direction: higher_is_better
+    target: 98
+    warn: 90
+    owner: Quality & Privacy
+    source: DuckDB / Postgres query on raw + staging (customers.country, birth_date, signup_date, orders.status ...)
+    frequency: daily
+    drill_down: "per table.column, share of non-standard values"
+    acts_when_red:
+      first_responder: Quality & Privacy
+      action: Add the normalisation in the staging model (mapping table / strptime) and add a GX rule.
+      sla_days: 7
+      escalate_to: Owner & Lead
+      escalate_after_days: 14
+
+  # ------------------------------------------------------------- FRESHNESS --
+  - id: FRE_01
+    name: Sources within freshness SLA
+    dimension: freshness
+    definition: Share of declared dbt sources whose latest load is within their freshness threshold.
+    formula: "100 * count(sources where status = 'pass') / count(sources)"
+    numerator: sources passing freshness
+    denominator: sources with a freshness rule
+    unit: pct
+    direction: higher_is_better
+    target: 100
+    warn: 90
+    owner: Custodian
+    source: dbt sources.json (dbt source freshness)
+    frequency: daily
+    drill_down: "stale sources with max_loaded_at and age"
+    acts_when_red:
+      first_responder: Custodian
+      action: Check the ingestion job for the stale source and re-run / fix the load.
+      sla_days: 1
+      escalate_to: Owner & Lead
+      escalate_after_days: 3
+
+  - id: FRE_02
+    name: Hours since last successful collection
+    dimension: freshness
+    definition: Age of the most recent successful run of the metrics collection pipeline (health of the scorecard itself).
+    formula: "(now - max(collected_at where run succeeded)) in hours"
+    numerator: hours elapsed
+    denominator: n/a
+    unit: hours
+    direction: lower_is_better
+    target: 26
+    warn: 48
+    owner: Custodian
+    source: governance.kpi_metrics.collected_at / pipeline run log
+    frequency: daily
+    drill_down: "pipeline run log: last runs and error messages"
+    acts_when_red:
+      first_responder: Custodian
+      action: Fix the collection pipeline (scheduler, artifacts path, credentials) and backfill.
+      sla_days: 1
+      escalate_to: Owner & Lead
+      escalate_after_days: 2
+
+  # ------------------------------------------------------------------- PII --
+  - id: PII_01
+    name: PII columns classified
+    dimension: pii
+    definition: Share of columns detected as PII (name patterns / Presidio) that carry an explicit PII tag in the metadata.
+    formula: "100 * count(detected PII columns with meta.pii tag) / count(detected PII columns)"
+    numerator: detected PII columns tagged in dbt
+    denominator: PII columns detected by scan
+    unit: pct
+    direction: higher_is_better
+    target: 100
+    warn: 90
+    owner: Quality & Privacy
+    source: Presidio / regex scan of tables + dbt manifest.json (columns.*.meta.pii)
+    frequency: daily
+    drill_down: "detected PII columns not tagged (table.column)"
+    acts_when_red:
+      first_responder: Quality & Privacy
+      action: Tag the column (pii true, category) and decide masking / retention.
+      sla_days: 3
+      escalate_to: Owner & Lead
+      escalate_after_days: 7
+
+  - id: PII_02
+    name: Unprotected PII columns in analytics layer
+    dimension: pii
+    definition: Number of PII columns exposed in the marts / analytics schema without masking, hashing or removal.
+    formula: "count(PII columns in marts where meta.masking is null)"
+    numerator: unprotected PII columns
+    denominator: n/a
+    unit: count
+    direction: lower_is_better
+    target: 0
+    warn: 2
+    owner: Quality & Privacy
+    source: dbt manifest.json (marts models, columns.*.meta.pii / meta.masking)
+    frequency: daily
+    drill_down: "marts model + column exposing raw PII"
+    acts_when_red:
+      first_responder: Quality & Privacy
+      action: Mask / hash / drop the column in the mart before the next release.
+      sla_days: 2
+      escalate_to: CDO
+      escalate_after_days: 3
+
+  - id: PII_03
+    name: Free-text records containing PII
+    dimension: pii
+    definition: Share of free-text records (support ticket message and agent notes) where Presidio detects PII (phone, email, name, birth date).
+    formula: "100 * count(records with >=1 PII entity) / count(free-text records scanned)"
+    numerator: records with detected PII
+    denominator: free-text records scanned
+    unit: pct
+    direction: lower_is_better
+    target: 0
+    warn: 1
+    owner: Quality & Privacy
+    source: Presidio analyzer on support_tickets.message / agent_notes (curated layer)
+    frequency: weekly
+    drill_down: "per column: number of records with PII and entity types"
+    acts_when_red:
+      first_responder: Quality & Privacy
+      action: Redact the free text (Presidio anonymizer) in the curated layer and restrict raw access.
+      sla_days: 5
+      escalate_to: CDO
+      escalate_after_days: 7
