@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Landing zone (dirty on purpose): ShopFast exports read directly as CSV by DuckDB.
+      Mirrors the `raw` schema loaded into Postgres by init/01_load_shopfast.sql
+      (same files, same "every column is text" contract).
+    meta:
+      external_location: "read_csv('../data/{name}.csv', header=true, all_varchar=true)"
+      owner: "TBD - Owner & Lead"
+      steward: "TBD - Steward"
+    tables:
+      - name: customers
+        description: "One row per ShopFast customer, as exported by the CRM (raw, untyped)."
+      - name: products
+        description: "One row per product in the catalog (raw, untyped)."
+      - name: orders
+        description: "One row per customer order (raw, untyped)."
+      - name: order_items
+        description: "One row per line item of an order (raw, untyped)."
+      - name: payments
+        description: "One row per payment attempt against an order (raw, untyped)."
+      - name: support_tickets
+        description: "One row per customer support ticket, including free-text message and agent notes (raw, untyped)."
+      - name: marketing_campaign_export
+        description: "One row per customer targeted by a marketing campaign export (raw, untyped)."

@@ -1,0 +1,9 @@
+# Local dbt-duckdb profile. No credentials (DuckDB file is local) so it is safe to commit.
+# Run dbt from the dbt/ folder, or set DBT_PROFILES_DIR=dbt from the repo root.
+shopfast:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: shopfast.duckdb
+      threads: 4

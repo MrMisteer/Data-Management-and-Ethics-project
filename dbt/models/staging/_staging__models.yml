@@ -1,0 +1,204 @@
+version: 2
+
+# Metadata convention (see governance_scorecard/README.md "Convention de metadata dbt (Steward)"):
+# - every model: meta.owner, meta.steward, non-empty description
+# - every column that carries personal data: meta.pii true + pii_category (+ masking once it reaches a mart)
+# owner/steward are placeholders ("TBD - <role>") until the Phase 0 meeting assigns real names in
+# governance/kpi_definitions.yml -> roles. Replace both here and there together.
+
+models:
+  - name: stg_customers
+    description: "One row per customer, cleaned and typed from raw.customers."
+    meta:
+      owner: "TBD - Owner & Lead"
+      steward: "TBD - Steward"
+    columns:
+      - name: customer_id
+        description: "Natural key, unique per customer."
+        tests: [unique, not_null]
+      - name: first_name
+        description: "Customer first name."
+        meta: {pii: true, pii_category: name, masking: null}
+      - name: last_name
+        description: "Customer last name."
+        meta: {pii: true, pii_category: name, masking: null}
+      - name: email
+        description: "Customer email address."
+        meta: {pii: true, pii_category: contact, masking: null}
+      - name: phone
+        description: "Customer phone number."
+        meta: {pii: true, pii_category: contact, masking: null}
+      - name: birth_date
+        description: "Customer date of birth."
+        meta: {pii: true, pii_category: demographic, masking: null}
+      - name: address
+        description: "Customer street address."
+        meta: {pii: true, pii_category: location, masking: null}
+      - name: city
+        description: "Customer city."
+        meta: {pii: true, pii_category: location, masking: null}
+      - name: postal_code
+        description: "Customer postal code."
+        meta: {pii: true, pii_category: location, masking: null}
+      - name: country
+        description: "Customer country, ISO-2 code (standardised from the raw free-text value)."
+      - name: signup_date
+        description: "Date the customer created their account."
+      - name: marketing_consent
+        description: "Whether the customer opted in to marketing communications."
+      - name: loyalty_tier
+        description: "Loyalty program tier (e.g. bronze, silver, gold)."
+
+  - name: stg_products
+    description: "One row per product in the catalog, cleaned and typed from raw.products."
+    meta:
+      owner: "TBD - Owner & Lead"
+      steward: "TBD - Steward"
+    columns:
+      - name: product_id
+        description: "Natural key, unique per product."
+        tests: [unique, not_null]
+      - name: sku
+        description: "Stock keeping unit code."
+      - name: product_name
+        description: "Commercial name of the product."
+      - name: category
+        description: "Product category."
+      - name: unit_price_eur
+        description: "Catalog unit price in EUR."
+      - name: supplier
+        description: "Name of the supplying company."
+      - name: is_active
+        description: "Whether the product is currently sold."
+
+  - name: stg_orders
+    description: "One row per customer order, cleaned and typed from raw.orders."
+    meta:
+      owner: "TBD - Owner & Lead"
+      steward: "TBD - Steward"
+    columns:
+      - name: order_id
+        description: "Natural key, unique per order."
+        tests: [unique, not_null]
+      - name: customer_id
+        description: "Customer who placed the order."
+        tests:
+          - relationships:
+              to: ref('stg_customers')
+              field: customer_id
+      - name: order_date
+        description: "Date the order was placed."
+      - name: status
+        description: "Order lifecycle status (e.g. pending, shipped, delivered, cancelled)."
+      - name: channel
+        description: "Sales channel the order was placed through (e.g. web, mobile_app)."
+      - name: shipping_country
+        description: "Destination country, ISO-2 code."
+      - name: total_amount_eur
+        description: "Order total amount in EUR."
+
+  - name: stg_order_items
+    description: "One row per line item of an order, cleaned and typed from raw.order_items."
+    meta:
+      owner: "TBD - Owner & Lead"
+      steward: "TBD - Steward"
+    columns:
+      - name: order_item_id
+        description: "Natural key, unique per order line."
+        tests: [unique, not_null]
+      - name: order_id
+        description: "Order this line item belongs to."
+        tests:
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+      - name: product_id
+        description: "Product being ordered."
+        tests:
+          - relationships:
+              to: ref('stg_products')
+              field: product_id
+      - name: quantity
+        description: "Number of units ordered for this line."
+      - name: unit_price_eur
+        description: "Unit price in EUR at the time of the order."
+
+  - name: stg_payments
+    description: "One row per payment attempt against an order, cleaned and typed from raw.payments."
+    meta:
+      owner: "TBD - Owner & Lead"
+      steward: "TBD - Steward"
+    columns:
+      - name: payment_id
+        description: "Natural key, unique per payment attempt."
+        tests: [unique, not_null]
+      - name: order_id
+        description: "Order this payment is for."
+        tests:
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+      - name: payment_date
+        description: "Date the payment was attempted."
+      - name: method
+        description: "Payment method used (e.g. card, apple_pay, paypal)."
+      - name: amount
+        description: "Amount charged."
+      - name: currency
+        description: "ISO currency code of the payment."
+      - name: card_last4
+        description: "Last 4 digits of the card used, when paid by card."
+        meta: {pii: true, pii_category: financial, masking: null}
+      - name: status
+        description: "Payment status (e.g. captured, failed, refunded)."
+
+  - name: stg_support_tickets
+    description: "One row per customer support ticket, cleaned and typed from raw.support_tickets."
+    meta:
+      owner: "TBD - Owner & Lead"
+      steward: "TBD - Steward"
+    columns:
+      - name: ticket_id
+        description: "Natural key, unique per ticket."
+        tests: [unique, not_null]
+      - name: customer_id
+        description: "Customer who opened the ticket."
+        tests:
+          - relationships:
+              to: ref('stg_customers')
+              field: customer_id
+      - name: created_at
+        description: "Timestamp the ticket was created."
+      - name: channel
+        description: "Channel the ticket was opened through (e.g. phone, email, chat)."
+      - name: subject
+        description: "Ticket subject line."
+      - name: message
+        description: "Free-text message from the customer. May contain unstructured PII (names, dates, contact details) - scan with Presidio before exposing downstream (see PII_03)."
+        meta: {pii: true, pii_category: freetext, masking: null}
+      - name: agent_notes
+        description: "Free-text notes from the support agent. Same PII risk as message (see PII_03)."
+        meta: {pii: true, pii_category: freetext, masking: null}
+
+  - name: stg_marketing_campaign_export
+    description: "One row per customer targeted by a marketing campaign export, cleaned and typed from raw.marketing_campaign_export."
+    meta:
+      owner: "TBD - Owner & Lead"
+      steward: "TBD - Steward"
+    columns:
+      - name: customer_id
+        description: "Customer targeted by the campaign."
+        tests:
+          - relationships:
+              to: ref('stg_customers')
+              field: customer_id
+      - name: email
+        description: "Customer email address used for the campaign."
+        meta: {pii: true, pii_category: contact, masking: null}
+      - name: first_name
+        description: "Customer first name used for personalisation."
+        meta: {pii: true, pii_category: name, masking: null}
+      - name: loyalty_tier
+        description: "Loyalty program tier at export time."
+      - name: campaign
+        description: "Name/id of the marketing campaign."
