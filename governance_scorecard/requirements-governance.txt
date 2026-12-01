@@ -1,0 +1,7 @@
+# In addition to the course requirements.txt
+pyyaml>=6.0
+duckdb>=1.0
+pytest>=8.0
+streamlit>=1.35
+plotly>=5.20
+pandas>=2.0
