@@ -3,15 +3,15 @@ version: 2
 # Metadata convention (see governance_scorecard/README.md "Convention de metadata dbt (Steward)"):
 # - every model: meta.owner, meta.steward, non-empty description
 # - every column that carries personal data: meta.pii true + pii_category (+ masking once it reaches a mart)
-# owner/steward are placeholders ("TBD - <role>") until the Phase 0 meeting assigns real names in
-# governance/kpi_definitions.yml -> roles. Replace both here and there together.
+# owner/steward match governance/kpi_definitions.yml -> roles (Owner & Lead: Jerome, Steward: Sebastien).
+# Keep both in sync if the roles ever change.
 
 models:
   - name: stg_customers
     description: "One row per customer, cleaned and typed from raw.customers."
     meta:
-      owner: "TBD - Owner & Lead"
-      steward: "TBD - Steward"
+      owner: "Jérôme"
+      steward: "Sébastien"
     columns:
       - name: customer_id
         description: "Natural key, unique per customer."
@@ -52,8 +52,8 @@ models:
   - name: stg_products
     description: "One row per product in the catalog, cleaned and typed from raw.products."
     meta:
-      owner: "TBD - Owner & Lead"
-      steward: "TBD - Steward"
+      owner: "Jérôme"
+      steward: "Sébastien"
     columns:
       - name: product_id
         description: "Natural key, unique per product."
@@ -74,8 +74,8 @@ models:
   - name: stg_orders
     description: "One row per customer order, cleaned and typed from raw.orders."
     meta:
-      owner: "TBD - Owner & Lead"
-      steward: "TBD - Steward"
+      owner: "Jérôme"
+      steward: "Sébastien"
     columns:
       - name: order_id
         description: "Natural key, unique per order."
@@ -103,8 +103,8 @@ models:
   - name: stg_order_items
     description: "One row per line item of an order, cleaned and typed from raw.order_items."
     meta:
-      owner: "TBD - Owner & Lead"
-      steward: "TBD - Steward"
+      owner: "Jérôme"
+      steward: "Sébastien"
     columns:
       - name: order_item_id
         description: "Natural key, unique per order line."
@@ -129,8 +129,8 @@ models:
   - name: stg_payments
     description: "One row per payment attempt against an order, cleaned and typed from raw.payments."
     meta:
-      owner: "TBD - Owner & Lead"
-      steward: "TBD - Steward"
+      owner: "Jérôme"
+      steward: "Sébastien"
     columns:
       - name: payment_id
         description: "Natural key, unique per payment attempt."
@@ -158,8 +158,8 @@ models:
   - name: stg_support_tickets
     description: "One row per customer support ticket, cleaned and typed from raw.support_tickets."
     meta:
-      owner: "TBD - Owner & Lead"
-      steward: "TBD - Steward"
+      owner: "Jérôme"
+      steward: "Sébastien"
     columns:
       - name: ticket_id
         description: "Natural key, unique per ticket."
@@ -186,8 +186,8 @@ models:
   - name: stg_marketing_campaign_export
     description: "One row per customer targeted by a marketing campaign export, cleaned and typed from raw.marketing_campaign_export."
     meta:
-      owner: "TBD - Owner & Lead"
-      steward: "TBD - Steward"
+      owner: "Jérôme"
+      steward: "Sébastien"
     columns:
       - name: customer_id
         description: "Customer targeted by the campaign."

@@ -8,8 +8,8 @@ sources:
       (same files, same "every column is text" contract).
     meta:
       external_location: "read_csv('../data/{name}.csv', header=true, all_varchar=true)"
-      owner: "TBD - Owner & Lead"
-      steward: "TBD - Steward"
+      owner: "Jérôme"
+      steward: "Sébastien"
     tables:
       - name: customers
         description: "One row per ShopFast customer, as exported by the CRM (raw, untyped)."
