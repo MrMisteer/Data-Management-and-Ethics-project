@@ -12,10 +12,10 @@ version: 1
 review_cadence: monthly            # targets are reviewed by the Lead every month
 
 roles:                              # replace names by the real team members
-  Owner & Lead:      {person: "TBD", escalates_to: "CDO"}
-  Steward:           {person: "TBD", escalates_to: "Owner & Lead"}
-  Custodian:         {person: "TBD", escalates_to: "Owner & Lead"}
-  Quality & Privacy: {person: "TBD", escalates_to: "Owner & Lead"}
+  Owner & Lead:      {person: "Jérôme", escalates_to: "CDO"}
+  Steward:           {person: "Sébastien", escalates_to: "Owner & Lead"}
+  Custodian:         {person: "Matthieu", escalates_to: "Owner & Lead"}
+  Quality & Privacy: {person: "Arthur", escalates_to: "Owner & Lead"}
   CDO:               {person: "CDO", escalates_to: null}
 
 kpis:
@@ -23,7 +23,7 @@ kpis:
   - id: OWN_01
     name: Models with a named owner
     dimension: ownership
-    definition: Share of dbt models that declare an owner in their meta block.
+    definition: Share of dbt models that declare a real owner in their meta block (empty values and placeholders such as "TBD" do not count).
     formula: "100 * count(models where meta.owner is not null) / count(models)"
     numerator: models with meta.owner
     denominator: all models in manifest.json
@@ -45,7 +45,7 @@ kpis:
   - id: OWN_02
     name: Models with a named data steward
     dimension: ownership
-    definition: Share of dbt models that declare a steward (day-to-day contact for quality questions).
+    definition: Share of dbt models that declare a real steward, i.e. the day-to-day contact for quality questions (empty values and placeholders such as "TBD" do not count).
     formula: "100 * count(models where meta.steward is not null) / count(models)"
     numerator: models with meta.steward
     denominator: all models in manifest.json

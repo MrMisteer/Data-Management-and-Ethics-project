@@ -17,6 +17,7 @@ from typing import Iterable, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from governance.cli import cmd_load  # noqa: E402
+from governance.db import connect  # noqa: E402
 from governance.kpi_registry import load_registry  # noqa: E402
 
 try:
@@ -56,6 +57,12 @@ def is_analytics_model(node: dict) -> bool:
     return any(part in path or part in schema for part in ("mart", "analytics"))
 
 
+def is_assigned(value) -> bool:
+    """True for a real name / contact. Empty values and placeholders ("TBD", "TBD - Steward") do not count."""
+    text = str(value or "").strip()
+    return bool(text) and not text.upper().startswith("TBD")
+
+
 def has_pii_classification(meta: dict) -> bool:
     return meta.get("pii") is True and bool(str(meta.get("pii_category") or "").strip())
 
@@ -66,11 +73,11 @@ def collect_metadata(manifest: dict, catalog: dict) -> dict[str, Optional[float]
 
     owner_count = sum(
         1 for node in nodes.values()
-        if str((node.get("meta") or {}).get("owner") or "").strip()
+        if is_assigned((node.get("meta") or {}).get("owner"))
     )
     steward_count = sum(
         1 for node in nodes.values()
-        if str((node.get("meta") or {}).get("steward") or "").strip()
+        if is_assigned((node.get("meta") or {}).get("steward"))
     )
     described_models = sum(
         1 for node in nodes.values()
@@ -371,12 +378,11 @@ def collect_pii_text(reader: Optional[DataReader], analyzer=None) -> Optional[fl
 def collect_fre2(governance_db: Path) -> float:
     if duckdb is None or not governance_db.exists():
         return 0.0
-    con = duckdb.connect(str(governance_db), read_only=True)
+    con = connect(governance_db, read_only=True)
     try:
-        row = con.execute(
-            f"select max(collected_at) from "
-            f"{'governance.governance.kpi_metrics' if governance_db.stem.lower() == 'governance' else 'governance.kpi_metrics'}"
-        ).fetchone()
+        row = con.execute("select max(collected_at) from governance.kpi_metrics").fetchone()
+    except duckdb.Error:   # file exists but tables not created yet
+        return 0.0
     finally:
         con.close()
     if not row or not row[0]:
@@ -450,8 +456,8 @@ def collect_model_drilldowns(manifest: dict, run_results: dict) -> list[tuple[st
         if not model:
             continue
         meta = node.get("meta") or {}
-        rows.append(("OWN_01", model, 100.0 if str(meta.get("owner") or "").strip() else 0.0))
-        rows.append(("OWN_02", model, 100.0 if str(meta.get("steward") or "").strip() else 0.0))
+        rows.append(("OWN_01", model, 100.0 if is_assigned(meta.get("owner")) else 0.0))
+        rows.append(("OWN_02", model, 100.0 if is_assigned(meta.get("steward")) else 0.0))
         rows.append(("DOC_01", model, 100.0 if str(node.get("description") or "").strip() else 0.0))
         columns = node.get("columns") or {}
         if columns:
@@ -484,18 +490,20 @@ def collect_model_drilldowns(manifest: dict, run_results: dict) -> list[tuple[st
             )
             rows.append(("PII_02", model, float(unprotected)))
 
-    test_results = [
-        result for result in (run_results.get("results") or [])
-        if result.get("unique_id", "").startswith("test.")
-    ]
-    for result in test_results:
-        test_name = result.get("unique_id", "test")
-        status = result.get("status")
-        value = 100.0 if status in ("pass", "warn") else 0.0
-        attached = result.get("test_metadata") or {}
-        node = attached.get("attached_node") or ""
-        scope = node.split(".")[-1] if node else test_name
-        rows.append(("QUA_01", scope, value))
+    # QUA_01 drill-down: ONE row per model = pass rate of the tests attached to that model.
+    # (One row per test would collide on the primary key (date, kpi, scope) and lose rows.)
+    manifest_nodes = manifest.get("nodes") or {}
+    per_model: dict[str, list[bool]] = {}
+    for result in (run_results.get("results") or []):
+        test_id = result.get("unique_id", "")
+        if not test_id.startswith("test."):
+            continue
+        attached = (result.get("test_metadata") or {}).get("attached_node") \
+            or (manifest_nodes.get(test_id) or {}).get("attached_node") or ""
+        scope = attached.split(".")[-1] if attached else test_id
+        per_model.setdefault(scope, []).append(result.get("status") in ("pass", "warn"))
+    for scope, outcomes in sorted(per_model.items()):
+        rows.append(("QUA_01", scope, pct(sum(outcomes), len(outcomes))))
     return rows
 
 
@@ -529,12 +537,8 @@ def main() -> int:
 
     manifest = read_json(args.manifest)
     run_results = read_json(args.run_results)
-    con = duckdb.connect(str(args.db))
-    metrics_table = (
-        "governance.governance.kpi_metrics"
-        if args.db.stem.lower() == "governance"
-        else "governance.kpi_metrics"
-    )
+    con = connect(args.db)
+    metrics_table = "governance.kpi_metrics"
     con.execute(f"DELETE FROM {metrics_table} WHERE metric_date = ?", [args.metric_date])
 
     kpis = load_registry()

@@ -27,7 +27,7 @@ Status rule: **green** = target met, **amber** = between target and warn thresho
 
 ### OWN_01 - Models with a named owner
 
-- **Definition:** Share of dbt models that declare an owner in their meta block.
+- **Definition:** Share of dbt models that declare a real owner in their meta block (empty values and placeholders such as "TBD" do not count).
 - **Formula:** `100 * count(models where meta.owner is not null) / count(models)`
 - **Numerator / denominator:** models with meta.owner / all models in manifest.json
 - **Target:** >= 100 % (amber >= 90 %, otherwise red)
@@ -39,7 +39,7 @@ Status rule: **green** = target met, **amber** = between target and warn thresho
 
 ### OWN_02 - Models with a named data steward
 
-- **Definition:** Share of dbt models that declare a steward (day-to-day contact for quality questions).
+- **Definition:** Share of dbt models that declare a real steward, i.e. the day-to-day contact for quality questions (empty values and placeholders such as "TBD" do not count).
 - **Formula:** `100 * count(models where meta.steward is not null) / count(models)`
 - **Numerator / denominator:** models with meta.steward / all models in manifest.json
 - **Target:** >= 100 % (amber >= 90 %, otherwise red)

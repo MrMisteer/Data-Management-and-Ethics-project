@@ -7,13 +7,20 @@ governance_scorecard/
 ├── governance/
 │   ├── kpi_definitions.yml   # SINGLE SOURCE OF TRUTH: 14 KPIs (definition, formula, target, owner, who acts when red)
 │   ├── kpi_registry.py       # load + validate + status(green/amber/red) + trend + escalation rules
-│   └── cli.py                # validate | catalog | load
+│   ├── cli.py                # validate | catalog | load | collect
+│   ├── db.py                 # DuckDB connection helper (fixes catalog/schema name collision)
+│   └── dashboard_logic.py    # status/trend/verdict/drill-down logic of the dashboard (unit-tested)
+├── dashboard/app.py          # Streamlit dashboard
 ├── sql/metrics_contract.sql  # contract of governance.dim_kpi, governance.kpi_metrics, v_kpi_status
-├── scripts/seed_demo_metrics.py   # DEMO data (60 days) to unblock dashboard development
+├── scripts/run_pipeline.py        # daily pipeline in the right order: dbt -> GX -> collector
+├── scripts/collect_metrics.py     # Custodian collector (writes governance.kpi_metrics)
+├── scripts/seed_demo_metrics.py   # DEMO data (60 days), use a separate DB: --db governance_demo.duckdb
 ├── tests/test_kpi_registry.py     # 37 unit tests
 └── docs/
     ├── kpi_catalog.md        # generated KPI catalog (show this to the CDO)
     ├── raci_escalation.md    # roles, RACI, who acts when red
+    ├── baseline_and_targets.md  # first real measurement + target review + known limits
+    ├── demo_script.md        # 5-minute demo script
     └── project_plan.md       # step-by-step plan for the whole team (FR)
 ```
 
@@ -26,7 +33,9 @@ python -m governance.cli load                     # create governance.duckdb tab
 python scripts/run_gx_validations.py              # run staging expectations
 python -m governance.cli collect --data-db ../dbt/shopfast.duckdb
                                                   # collect daily dbt/quality metrics
-python scripts/seed_demo_metrics.py               # optional: demo data
+python scripts/run_pipeline.py                    # dbt run/docs/test + GX + collector, in the right order
+streamlit run dashboard/app.py                    # open the dashboard
+python scripts/seed_demo_metrics.py --db governance_demo.duckdb   # optional: SYNTHETIC demo history
 pytest -q
 ```
 
@@ -63,3 +72,8 @@ models:
         description: "Customer email address."
         meta: {pii: true, pii_category: contact, masking: hash}   # masking required in marts
 ```
+
+## Pipeline order (important)
+`dbt docs generate` and `dbt source freshness` overwrite `dbt/target/run_results.json`. `dbt test` must run **last**
+among the dbt commands, otherwise QUA_01 reads no test results. `scripts/run_pipeline.py` enforces the order.
+Do not run `seed_demo_metrics.py` on `governance.duckdb` (it would overwrite real rows of the same days).
