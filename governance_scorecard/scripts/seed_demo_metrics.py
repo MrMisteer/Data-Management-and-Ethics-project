@@ -44,7 +44,8 @@ def main() -> None:
 
     kpis = load_registry()
     con = duckdb.connect(args.db)
-    con.execute("DELETE FROM governance.kpi_metrics WHERE run_id LIKE 'demo-%'")
+    metrics_table = "governance.governance.kpi_metrics" if Path(args.db).stem.lower() == "governance" else "governance.kpi_metrics"
+    con.execute(f"DELETE FROM {metrics_table} WHERE run_id LIKE 'demo-%'")
     today, rows = date.today(), []
     for i in range(args.days):
         d = today - timedelta(days=args.days - 1 - i)
@@ -64,8 +65,8 @@ def main() -> None:
                     mv = max(gval + rnd.uniform(-1, 1) * (abs(hi - lo) * 0.25), 0)
                     mv = min(mv, 100) if k.unit == "pct" else mv
                     rows.append((d, run, kid, "model", m, None, None, mv, ts))
-    con.executemany("INSERT OR REPLACE INTO governance.kpi_metrics VALUES (?,?,?,?,?,?,?,?,?)", rows)
-    n = con.execute("SELECT count(*) FROM governance.kpi_metrics").fetchone()[0]
+    con.executemany(f"INSERT OR REPLACE INTO {metrics_table} VALUES (?,?,?,?,?,?,?,?,?)", rows)
+    n = con.execute(f"SELECT count(*) FROM {metrics_table}").fetchone()[0]
     print(f"Seeded {len(rows)} demo rows ({n} total) into {args.db}")
 
 
