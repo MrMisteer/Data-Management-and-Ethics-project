@@ -16,6 +16,7 @@ import duckdb
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from governance.cli import CONTRACT, cmd_load  # noqa: E402
+from governance.db import connect  # noqa: E402
 from governance.kpi_registry import load_registry  # noqa: E402
 
 MODELS = ["stg_customers", "stg_orders", "stg_order_items", "stg_payments",
@@ -43,8 +44,8 @@ def main() -> None:
     cmd_load(A)
 
     kpis = load_registry()
-    con = duckdb.connect(args.db)
-    metrics_table = "governance.governance.kpi_metrics" if Path(args.db).stem.lower() == "governance" else "governance.kpi_metrics"
+    con = connect(args.db)
+    metrics_table = "governance.kpi_metrics"
     con.execute(f"DELETE FROM {metrics_table} WHERE run_id LIKE 'demo-%'")
     today, rows = date.today(), []
     for i in range(args.days):

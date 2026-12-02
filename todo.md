@@ -11,33 +11,33 @@
 ## Owner & Lead
 
 - [ ] Approuver la liste finale des KPI et leurs dimensions.
-- [ ] Vérifier les champs obligatoires de chaque KPI :
-  - [ ] définition ;
-  - [ ] formule ;
-  - [ ] numérateur ;
-  - [ ] dénominateur ;
-  - [ ] cible ;
-  - [ ] seuil warn ;
-  - [ ] propriétaire ;
-  - [ ] fréquence ;
-  - [ ] actions lorsqu'un KPI est rouge.
-- [ ] Vérifier les seuils avec une baseline réelle.
+- [x] Vérifier les champs obligatoires de chaque KPI :
+  - [x] définition ;
+  - [x] formule ;
+  - [x] numérateur ;
+  - [x] dénominateur ;
+  - [x] cible ;
+  - [x] seuil warn ;
+  - [x] propriétaire ;
+  - [x] fréquence ;
+  - [x] actions lorsqu'un KPI est rouge.
+- [x] Vérifier les seuils avec une baseline réelle.
 - [ ] Ajuster les cibles irréalistes via une pull request uniquement.
 - [ ] Documenter chaque modification de cible lors de la revue mensuelle.
-- [ ] Maintenir le catalogue à jour avec `python -m governance.cli catalog`.
-- [ ] Construire le dashboard final Streamlit ou Metabase.
-- [ ] Ajouter sur le dashboard :
-  - [ ] les cartes de valeur des KPI ;
-  - [ ] le statut green, amber, red ou unknown ;
-  - [ ] la cible de chaque KPI ;
+- [x] Maintenir le catalogue à jour avec `python -m governance.cli catalog`.
+- [x] Construire le dashboard final Streamlit ou Metabase.
+- [x] Ajouter sur le dashboard :
+  - [x] les cartes de valeur des KPI ;
+  - [x] le statut green, amber, red ou unknown ;
+  - [x] la cible de chaque KPI ;
   - [ ] l'historique sur 30 à 60 jours ;
-  - [ ] les flèches de tendance via `trend()` ;
-  - [ ] le tableau « qui agit » via `who_acts()` ;
-  - [ ] les jours rouges consécutifs ;
-  - [ ] les échéances SLA ;
-  - [ ] les escalades ;
-  - [ ] le drill-down vers le modèle ou la colonne.
-- [ ] Répondre clairement à la question du CDO : *« Are we getting better at governance? »*
+  - [x] les flèches de tendance via `trend()` ;
+  - [x] le tableau « qui agit » via `who_acts()` ;
+  - [x] les jours rouges consécutifs ;
+  - [x] les échéances SLA ;
+  - [x] les escalades ;
+  - [x] le drill-down vers le modèle ou la colonne.
+- [x] Répondre clairement à la question du CDO : *« Are we getting better at governance? »*
 - [ ] Préparer une courte démonstration de bout en bout.
 - [ ] Préparer une slide ou section finale résumant les tendances.
 - [ ] Organiser la revue finale des KPI, du dashboard et des tests.
@@ -204,31 +204,31 @@
 
 ## Dashboard
 
-- [ ] Lire les données depuis `governance.v_kpi_status`.
-- [ ] Ne pas recalculer les statuts dans le dashboard.
-- [ ] Lire les définitions depuis `kpi_registry.py`.
-- [ ] Afficher les informations suivantes pour chaque KPI :
-  - [ ] nom ;
-  - [ ] définition ;
-  - [ ] formule ;
-  - [ ] valeur ;
-  - [ ] unité ;
-  - [ ] cible ;
-  - [ ] seuil warn ;
-  - [ ] statut ;
-  - [ ] tendance ;
-  - [ ] propriétaire ;
-  - [ ] responsable quand rouge ;
-  - [ ] action corrective ;
-  - [ ] SLA ;
-  - [ ] escalade.
-- [ ] Ajouter une courbe d'évolution pour chaque KPI.
-- [ ] Permettre le filtrage par dimension.
-- [ ] Permettre le filtrage par période.
-- [ ] Permettre le filtrage par statut.
-- [ ] Permettre le drill-down depuis un KPI rouge.
-- [ ] Afficher les modèles ou colonnes concernés.
-- [ ] Afficher les valeurs historique, pas uniquement la valeur actuelle.
+- [x] Lire les données depuis `governance.v_kpi_status`.
+- [x] Ne pas recalculer les statuts dans le dashboard.
+- [x] Lire les définitions depuis `kpi_registry.py`.
+- [x] Afficher les informations suivantes pour chaque KPI :
+  - [x] nom ;
+  - [x] définition ;
+  - [x] formule ;
+  - [x] valeur ;
+  - [x] unité ;
+  - [x] cible ;
+  - [x] seuil warn ;
+  - [x] statut ;
+  - [x] tendance ;
+  - [x] propriétaire ;
+  - [x] responsable quand rouge ;
+  - [x] action corrective ;
+  - [x] SLA ;
+  - [x] escalade.
+- [x] Ajouter une courbe d'évolution pour chaque KPI.
+- [x] Permettre le filtrage par dimension.
+- [x] Permettre le filtrage par période.
+- [x] Permettre le filtrage par statut.
+- [x] Permettre le drill-down depuis un KPI rouge.
+- [x] Afficher les modèles ou colonnes concernés.
+- [x] Afficher les valeurs historique, pas uniquement la valeur actuelle.
 - [ ] Montrer les 30 à 60 derniers jours au minimum.
 
 ## Tests généraux

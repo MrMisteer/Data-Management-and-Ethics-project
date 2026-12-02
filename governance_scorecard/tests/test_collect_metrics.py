@@ -210,3 +210,22 @@ def test_pii_scan_checks_names_contact_details_and_dates_by_column():
     assert all(call[1] == "en" for call in analyzer.entities_seen)
     assert all(set(call[2]) == {"PERSON", "PHONE_NUMBER", "EMAIL_ADDRESS", "DATE_TIME"}
                for call in analyzer.entities_seen)
+
+
+def test_placeholder_owners_do_not_count_as_assigned():
+    assert cm.is_assigned("alice@shopfast.com")
+    assert not cm.is_assigned("TBD - Owner & Lead")
+    assert not cm.is_assigned("tbd")
+    assert not cm.is_assigned("  ")
+    assert not cm.is_assigned(None)
+
+
+def test_owner_and_steward_kpis_ignore_placeholders():
+    manifest = {"nodes": {
+        "model.p.a": {"unique_id": "model.p.a", "resource_type": "model", "name": "a", "description": "x",
+                      "meta": {"owner": "alice", "steward": "TBD - Steward"}, "columns": {}},
+        "model.p.b": {"unique_id": "model.p.b", "resource_type": "model", "name": "b", "description": "x",
+                      "meta": {"owner": "TBD - Owner & Lead", "steward": "bob"}, "columns": {}},
+    }}
+    out = cm.collect_metadata(manifest, {})
+    assert out["OWN_01"] == 50.0 and out["OWN_02"] == 50.0

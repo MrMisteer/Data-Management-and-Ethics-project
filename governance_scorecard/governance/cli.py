@@ -85,26 +85,22 @@ def cmd_catalog(_args) -> int:
 
 
 def cmd_load(args) -> int:
-    import duckdb  # imported lazily so validate/catalog work without duckdb
+    from governance.db import connect  # lazy: validate/catalog work without duckdb
 
     if cmd_validate(args):
         return 1
-    con = duckdb.connect(args.db)
-    contract_sql = CONTRACT.read_text(encoding="utf-8")
-    if Path(args.db).stem.lower() != "governance":
-        contract_sql = contract_sql.replace("governance.governance.", "governance.")
-    con.execute(contract_sql)
-    dim_table = "governance.governance.dim_kpi" if Path(args.db).stem.lower() == "governance" else "governance.dim_kpi"
-    con.execute(f"DELETE FROM {dim_table}")
+    con = connect(args.db)
+    con.execute(CONTRACT.read_text(encoding="utf-8"))
+    con.execute("DELETE FROM governance.dim_kpi")
     for k in load_registry().values():
         a = k.acts_when_red
         con.execute(
-            f"INSERT INTO {dim_table} VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO governance.dim_kpi VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             [k.id, k.name, k.dimension, k.definition, k.formula, k.unit, k.direction,
              float(k.target), float(k.warn), k.owner, k.source, k.frequency, k.drill_down,
              a["first_responder"], a["action"], a["sla_days"], a["escalate_to"], a["escalate_after_days"]],
         )
-    n = con.execute(f"SELECT count(*) FROM {dim_table}").fetchone()[0]
+    n = con.execute("SELECT count(*) FROM governance.dim_kpi").fetchone()[0]
     print(f"Loaded {n} KPIs into {args.db}")
     con.close()
     return 0

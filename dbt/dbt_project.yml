@@ -11,3 +11,4 @@ models:
   shopfast:
     staging:
       +materialized: view
+      +schema: staging
