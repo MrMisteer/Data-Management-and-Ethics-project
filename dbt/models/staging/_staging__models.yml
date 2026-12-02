@@ -90,6 +90,9 @@ models:
         description: "Date the order was placed."
       - name: status
         description: "Order lifecycle status (e.g. pending, shipped, delivered, cancelled)."
+        tests:
+          - accepted_values:
+              values: [pending, paid, shipped, delivered, cancelled, canceled, returned, refunded]
       - name: channel
         description: "Sales channel the order was placed through (e.g. web, mobile_app)."
       - name: shipping_country
