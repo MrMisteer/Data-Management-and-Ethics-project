@@ -2,11 +2,11 @@
 
 ## Priorité 1 - Réunion initiale et conventions
 
-- [ ] Remplacer toutes les personnes `TBD` par les vrais noms dans `governance_scorecard/governance/kpi_definitions.yml`.
+- [x] Remplacer toutes les personnes `TBD` par les vrais noms dans `governance_scorecard/governance/kpi_definitions.yml`.
 - [ ] Valider avec l'équipe les 14 KPI, leurs définitions, leurs formules et leurs cibles.
 - [ ] Valider les règles d'escalade, les SLA et les responsables.
 - [ ] Valider le contrat `governance.kpi_metrics` et les règles de drill-down.
-- [ ] Ajouter les vrais noms des propriétaires et stewards dans les métadonnées dbt.
+- [x] Ajouter les vrais noms des propriétaires et stewards dans les métadonnées dbt.
 
 ## Owner & Lead
 
@@ -44,21 +44,21 @@
 
 ## Steward
 
-- [ ] Remplacer `TBD - Owner & Lead` dans les métadonnées dbt par les vrais responsables.
-- [ ] Remplacer `TBD - Steward` dans les métadonnées dbt par les vrais stewards.
-- [ ] Vérifier que chaque modèle dbt a une description non vide.
-- [ ] Vérifier que chaque modèle dbt contient `meta.owner`.
-- [ ] Vérifier que chaque modèle dbt contient `meta.steward`.
-- [ ] Compléter les descriptions de toutes les colonnes.
-- [ ] Ajouter `pii: true` aux colonnes contenant des données personnelles.
-- [ ] Ajouter `pii_category` aux colonnes PII.
-- [ ] Décider et ajouter `masking` pour les colonnes PII exposées dans les marts.
-- [ ] Vérifier les métadonnées dans `dbt/models/staging/_staging__models.yml`.
-- [ ] Corriger les modèles ou colonnes signalés par OWN_01.
-- [ ] Corriger les modèles ou colonnes signalés par OWN_02.
-- [ ] Corriger les descriptions signalées par DOC_01.
-- [ ] Corriger les descriptions signalées par DOC_02.
-- [ ] Corriger les classifications PII signalées par PII_01.
+- [x] Remplacer `TBD - Owner & Lead` dans les métadonnées dbt par les vrais responsables (Jérôme).
+- [x] Remplacer `TBD - Steward` dans les métadonnées dbt par les vrais stewards (Sébastien).
+- [x] Vérifier que chaque modèle dbt a une description non vide.
+- [x] Vérifier que chaque modèle dbt contient `meta.owner`.
+- [x] Vérifier que chaque modèle dbt contient `meta.steward`.
+- [x] Compléter les descriptions de toutes les colonnes.
+- [x] Ajouter `pii: true` aux colonnes contenant des données personnelles.
+- [x] Ajouter `pii_category` aux colonnes PII.
+- [ ] Décider et ajouter `masking` pour les colonnes PII exposées dans les marts (sans objet pour l'instant : aucun mart/analytics model n'existe, cf. `baseline_and_targets.md` - à reprendre si un mart est créé).
+- [x] Vérifier les métadonnées dans `dbt/models/staging/_staging__models.yml`.
+- [x] Corriger les modèles ou colonnes signalés par OWN_01 (100 % après remplacement des `TBD`, vérifié sur `dbt/target/manifest.json`).
+- [x] Corriger les modèles ou colonnes signalés par OWN_02 (100 %, idem).
+- [x] Corriger les descriptions signalées par DOC_01 (100 %).
+- [x] Corriger les descriptions signalées par DOC_02 (100 %).
+- [x] Corriger les classifications PII signalées par PII_01 (100 %).
 
 ## Custodian
 
