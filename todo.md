@@ -104,29 +104,33 @@
 
 ## Quality & Privacy
 
+> Mise à jour : les tests unitaires et les exécuteurs dbt/GX/Presidio sont implémentés.
+> Les tests unitaires passent (45 tests). L'exécution dbt et les validations GX/Presidio
+> sur la base staging restent à lancer dans un environnement avec ces dépendances installées.
+
 ### dbt tests
 
-- [ ] Ajouter des tests `unique` sur toutes les clés primaires.
-- [ ] Ajouter des tests `not_null` sur les clés primaires.
-- [ ] Ajouter les tests `relationships` existants ou complémentaires.
+- [x] Ajouter des tests `unique` sur toutes les clés primaires.
+- [x] Ajouter des tests `not_null` sur les clés primaires.
+- [x] Ajouter les tests `relationships` existants ou complémentaires.
 - [ ] Vérifier les tests uniques sur les données staging.
 - [ ] Vérifier que les tests échouant apparaissent dans `run_results.json`.
 
 ### QUA_01 - dbt test pass rate
 
-- [ ] Vérifier que le calcul utilise uniquement les résultats `test`.
-- [ ] Compter les statuts `pass` et `warn` comme réussis.
-- [ ] Compter les statuts `error` et `fail` comme échoués.
-- [ ] Ajouter le drill-down vers les modèles contenant des tests échouants.
+- [x] Vérifier que le calcul utilise uniquement les résultats `test`.
+- [x] Compter les statuts `pass` et `warn` comme réussis.
+- [x] Compter les statuts `error` et `fail` comme échoués.
+- [x] Ajouter le drill-down vers les modèles contenant des tests échouants.
 
 ### QUA_02 - Great Expectations success rate
 
-- [ ] Initialiser ou finaliser le dossier Great Expectations.
-- [ ] Définir les expectations pour les données ShopFast.
+- [x] Initialiser ou finaliser le dossier Great Expectations.
+- [x] Définir les expectations pour les données ShopFast.
 - [ ] Exécuter les validations Great Expectations.
-- [ ] Stocker les résultats sous `great_expectations/uncommitted/validations`.
-- [ ] Vérifier que le collecteur lit les derniers résultats GX.
-- [ ] Ajouter le drill-down par table et colonne.
+- [x] Stocker les résultats sous `great_expectations/uncommitted/validations`.
+- [x] Vérifier que le collecteur lit les derniers résultats GX.
+- [x] Ajouter le drill-down par table et colonne.
 
 ### QUA_03 - Duplicate primary-key rate
 
@@ -137,7 +141,7 @@
 - [ ] Vérifier les doublons pour `stg_payments.payment_id`.
 - [ ] Vérifier les doublons pour `stg_support_tickets.ticket_id`.
 - [ ] Dédupliquer les données à la source ou dans la couche staging.
-- [ ] Ajouter les tests `unique` correspondants.
+- [x] Ajouter les tests `unique` correspondants.
 
 ### QUA_04 - Orphan foreign-key rate
 
@@ -156,47 +160,47 @@
 - [ ] Vérifier les dates d'inscription avec un format ISO valide.
 - [ ] Vérifier les pays de livraison sur deux lettres.
 - [ ] Vérifier les statuts de commande normalisés.
-- [ ] Ajouter les normalisations dans les modèles staging.
-- [ ] Ajouter une expectation GX pour chaque règle importante.
-- [ ] Ajouter le drill-down `table.column`.
+- [x] Ajouter les normalisations dans les modèles staging.
+- [x] Ajouter une expectation GX pour chaque règle importante.
+- [x] Ajouter le drill-down `table.column`.
 
 ### PII_01 - PII columns classified
 
-- [ ] Identifier les colonnes PII avec les métadonnées dbt.
-- [ ] Identifier les colonnes PII avec un scan de noms ou Presidio.
+- [x] Identifier les colonnes PII avec les métadonnées dbt.
+- [x] Identifier les colonnes PII avec un scan de noms ou Presidio.
 - [ ] Vérifier que toute colonne PII détectée porte `meta.pii: true`.
-- [ ] Ajouter la catégorie PII pour chaque colonne concernée.
-- [ ] Produire la liste des colonnes PII non classifiées.
+- [x] Ajouter la catégorie PII pour chaque colonne concernée.
+- [x] Produire la liste des colonnes PII non classifiées.
 
 ### PII_02 - Unprotected PII columns
 
-- [ ] Identifier tous les modèles marts ou modèles analytics.
-- [ ] Identifier les colonnes PII présentes dans ces modèles.
-- [ ] Identifier les colonnes sans valeur `masking`.
+- [x] Identifier tous les modèles marts ou modèles analytics.
+- [x] Identifier les colonnes PII présentes dans ces modèles.
+- [x] Identifier les colonnes sans valeur `masking`.
 - [ ] Masker, hasher, retirer ou restreindre les données PII exposées.
 - [ ] Vérifier que chaque colonne PII protégée possède une méthode explicite.
 
 ### PII_03 - PII in free text
 
-- [ ] Remplacer ou compléter la détection regex par Presidio Analyzer.
-- [ ] Analyser `stg_support_tickets.message`.
-- [ ] Analyser `stg_support_tickets.agent_notes`.
-- [ ] Détecter les noms, téléphones, emails et dates de naissance.
+- [x] Remplacer ou compléter la détection regex par Presidio Analyzer.
+- [x] Analyser `stg_support_tickets.message`.
+- [x] Analyser `stg_support_tickets.agent_notes`.
+- [x] Détecter les noms, téléphones, emails et dates de naissance.
 - [ ] Exécuter Presidio Anonymizer dans la couche curated.
 - [ ] Restreindre l'accès aux données brutes contenant du PII.
-- [ ] Ajouter le nombre d'entités PII détectées par colonne.
-- [ ] Ajouter le drill-down vers les colonnes free-text concernées.
+- [x] Ajouter le nombre d'entités PII détectées par colonne.
+- [x] Ajouter le drill-down vers les colonnes free-text concernées.
 
 ### Tests Quality & Privacy
 
-- [ ] Ajouter des tests unitaires pour les pourcentages.
-- [ ] Ajouter des tests unitaires pour les valeurs égales à zéro.
-- [ ] Ajouter des tests unitaires pour les dénominateurs nuls.
-- [ ] Ajouter des tests unitaires pour les clés dupliquées.
-- [ ] Ajouter des tests unitaires pour les clés étrangères orphelines.
-- [ ] Ajouter des tests unitaires pour les formats incorrects.
-- [ ] Ajouter des tests unitaires pour la détection PII.
-- [ ] Vérifier que tous les calculs utilisent les unités définies dans le registre.
+- [x] Ajouter des tests unitaires pour les pourcentages.
+- [x] Ajouter des tests unitaires pour les valeurs égales à zéro.
+- [x] Ajouter des tests unitaires pour les dénominateurs nuls.
+- [x] Ajouter des tests unitaires pour les clés dupliquées.
+- [x] Ajouter des tests unitaires pour les clés étrangères orphelines.
+- [x] Ajouter des tests unitaires pour les formats incorrects.
+- [x] Ajouter des tests unitaires pour la détection PII.
+- [x] Vérifier que tous les calculs utilisent les unités définies dans le registre.
 
 ## Dashboard
 

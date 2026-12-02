@@ -23,11 +23,17 @@ pip install -r requirements-governance.txt
 python -m governance.cli validate                 # check the registry
 python -m governance.cli catalog                  # regenerate docs/kpi_catalog.md
 python -m governance.cli load                     # create governance.duckdb tables + load dim_kpi
+python scripts/run_gx_validations.py              # run staging expectations
 python -m governance.cli collect --data-db ../dbt/shopfast.duckdb
                                                   # collect daily dbt/quality metrics
 python scripts/seed_demo_metrics.py               # optional: demo data
 pytest -q
 ```
+
+The free-text PII scan uses Presidio with spaCy's English small model. Install the
+model once with `python -m spacy download en_core_web_sm` before collecting metrics.
+Great Expectations validation JSON is written to
+`../great_expectations/uncommitted/validations/` and is read by the metrics collector.
 
 ## Contract for the team (important)
 

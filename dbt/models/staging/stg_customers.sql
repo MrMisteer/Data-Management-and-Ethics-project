@@ -8,7 +8,19 @@ select
     nullif(trim(address), '')                       as address,
     nullif(trim(city), '')                          as city,
     nullif(trim(postal_code), '')                   as postal_code,
-    upper(nullif(trim(country), ''))                as country,
+    case lower(nullif(trim(country), ''))
+        when 'france' then 'FR'
+        when 'fra' then 'FR'
+        when 'allemagne' then 'DE'
+        when 'germany' then 'DE'
+        when 'deu' then 'DE'
+        when 'belgique' then 'BE'
+        when 'belgium' then 'BE'
+        when 'bel' then 'BE'
+        when 'espagne' then 'ES'
+        when 'spain' then 'ES'
+        else upper(nullif(trim(country), ''))
+    end                                              as country,
     try_cast(signup_date as date)                   as signup_date,
     case lower(trim(marketing_consent))
         when 'true' then true

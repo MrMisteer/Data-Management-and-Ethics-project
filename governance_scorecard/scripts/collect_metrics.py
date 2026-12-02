@@ -50,6 +50,16 @@ def model_nodes(manifest: dict) -> dict[str, dict]:
     }
 
 
+def is_analytics_model(node: dict) -> bool:
+    path = str(node.get("path") or "").lower()
+    schema = str(node.get("schema") or "").lower()
+    return any(part in path or part in schema for part in ("mart", "analytics"))
+
+
+def has_pii_classification(meta: dict) -> bool:
+    return meta.get("pii") is True and bool(str(meta.get("pii_category") or "").strip())
+
+
 def collect_metadata(manifest: dict, catalog: dict) -> dict[str, Optional[float]]:
     nodes = model_nodes(manifest)
     model_count = len(nodes)
@@ -69,8 +79,8 @@ def collect_metadata(manifest: dict, catalog: dict) -> dict[str, Optional[float]
 
     documented_columns = 0
     column_count = 0
-    detected_pii_columns: set[str] = []
-    tagged_pii_columns: set[str] = []
+    detected_pii_columns: set[str] = set()
+    tagged_pii_columns: set[str] = set()
     unprotected_marts: list[str] = []
 
     catalog_nodes = catalog.get("nodes") or {}
@@ -87,10 +97,10 @@ def collect_metadata(manifest: dict, catalog: dict) -> dict[str, Optional[float]
             detected = meta.get("pii") is True or PII_NAME_RE.search(column_name) is not None
             if detected:
                 detected_pii_columns.add(f"{node.get('name')}.{column_name}")
-                if meta.get("pii") is True:
+                if has_pii_classification(meta):
                     tagged_pii_columns.add(f"{node.get('name')}.{column_name}")
-                node_name = str(node.get("name") or "")
-                if "mart" in str(node.get("path") or "").lower() or "marts" in str(node.get("schema") or "").lower():
+                if is_analytics_model(node):
+                    node_name = str(node.get("name") or "")
                     if not meta.get("masking"):
                         unprotected_marts.append(f"{node_name}.{column_name}")
 
@@ -136,22 +146,36 @@ def collect_freshness(sources: dict) -> Optional[float]:
 
 
 def collect_gx(gx_root: Optional[Path]) -> Optional[float]:
+    value, _ = collect_gx_details(gx_root)
+    return value
+
+
+def collect_gx_details(
+    gx_root: Optional[Path],
+) -> tuple[Optional[float], list[tuple[str, Optional[float]]]]:
     if gx_root is None or not gx_root.exists():
-        return None
-    successes = 0
-    total = 0
+        return None, []
+    validation_files = []
     for path in gx_root.rglob("*.json"):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            continue
-        for result in data.get("results") or []:
-            total += 1
-            if result.get("success") is True:
-                successes += 1
-    if total == 0:
-        return None
-    return pct(successes, total)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data.get("results"), list) and data["results"]:
+            validation_files.append((path, data))
+    if not validation_files:
+        return None, []
+
+    _, latest = max(validation_files, key=lambda item: item[0].stat().st_mtime)
+    results = latest["results"]
+    successes = sum(1 for result in results if result.get("success") is True)
+    grouped: dict[str, list[bool]] = {}
+    for result in results:
+        table = str(result.get("table") or "unknown")
+        column = str(result.get("column") or "unknown")
+        grouped.setdefault(f"{table}.{column}", []).append(result.get("success") is True)
+    drilldowns = [
+        (scope, pct(sum(outcomes), len(outcomes)))
+        for scope, outcomes in sorted(grouped.items())
+    ]
+    return pct(successes, len(results)), drilldowns
 
 
 class DataReader:
@@ -181,13 +205,15 @@ class DataReader:
         return tuple(row) if row is not None else ()
 
 
-def collect_quality(reader: Optional[DataReader]) -> dict[str, Optional[float]]:
+def collect_quality_details(
+    reader: Optional[DataReader],
+) -> tuple[dict[str, Optional[float]], list[tuple[str, str, Optional[float]]]]:
     if reader is None:
-        return {
+        return ({
             "QUA_03": None,
             "QUA_04": None,
             "QUA_05": None,
-        }
+        }, [])
 
     primary_keys = {
         "stg_customers": "customer_id",
@@ -199,20 +225,19 @@ def collect_quality(reader: Optional[DataReader]) -> dict[str, Optional[float]]:
     }
     duplicate_rows = 0
     total_rows = 0
+    drilldowns: list[tuple[str, str, Optional[float]]] = []
     for table, key in primary_keys.items():
-        try:
-            row = reader.execute_scalar(
-                f'Select coalesce(sum(rows_per_key - 1), 0) '
-                f'from (select count(*) as rows_per_key from staging."{table}" '
-                f'where "{key}" is not null group by "{key}" having count(*) > 1)'
-            )
-            total = reader.execute_scalar(
-                f'Select count(*) from staging."{table}"'
-            )
-            duplicate_rows += int(row[0]) if row else 0
-            total_rows += int(total[0]) if total else 0
-        except Exception:
-            continue
+        duplicate = reader.execute_scalar(
+            f'Select coalesce(sum(rows_per_key), 0) '
+            f'from (select count(*) as rows_per_key from staging."{table}" '
+            f'where "{key}" is not null group by "{key}" having count(*) > 1)'
+        )
+        total = reader.execute_scalar(f'Select count(*) from staging."{table}"')
+        duplicate_count = int(duplicate[0]) if duplicate and duplicate[0] else 0
+        table_rows = int(total[0]) if total and total[0] else 0
+        duplicate_rows += duplicate_count
+        total_rows += table_rows
+        drilldowns.append(("QUA_03", table, pct(duplicate_count, table_rows)))
 
     relationships = [
         ("stg_orders", "customer_id", "stg_customers", "customer_id"),
@@ -225,75 +250,122 @@ def collect_quality(reader: Optional[DataReader]) -> dict[str, Optional[float]]:
     orphan_rows = 0
     child_rows = 0
     for child, child_key, parent, parent_key in relationships:
-        try:
-            row = reader.execute_scalar(
-                f'Select count(*) from staging."{child}" c '
-                f'where c."{child_key}" is not null and not exists '
-                f'(select 1 from staging."{parent}" p '
-                f'where p."{parent_key}" = c."{child_key}")'
-            )
-            den = reader.execute_scalar(
-                f'Select count(*) from staging."{child}" '
-                f'where "{child_key}" is not null'
-            )
-            orphan_rows += int(row[0]) if row else 0
-            child_rows += int(den[0]) if den else 0
-        except Exception:
-            continue
+        row = reader.execute_scalar(
+            f'Select count(*) from staging."{child}" c '
+            f'where c."{child_key}" is not null and not exists '
+            f'(select 1 from staging."{parent}" p '
+            f'where p."{parent_key}" = c."{child_key}")'
+        )
+        den = reader.execute_scalar(
+            f'Select count(*) from staging."{child}" '
+            f'where "{child_key}" is not null'
+        )
+        orphan_count = int(row[0]) if row and row[0] else 0
+        relationship_rows = int(den[0]) if den and den[0] else 0
+        orphan_rows += orphan_count
+        child_rows += relationship_rows
+        drilldowns.append((
+            "QUA_04",
+            f"{child}.{child_key} -> {parent}.{parent_key}",
+            pct(orphan_count, relationship_rows),
+        ))
 
     checks = [
         ('stg_customers', 'country', 'regexp_full_match(trim(country), \'^[A-Z]{2}$\')'),
         ('stg_customers', 'birth_date', 'try_cast(birth_date as date) is not null'),
         ('stg_customers', 'signup_date', 'try_cast(signup_date as date) is not null'),
         ('stg_orders', 'shipping_country', 'regexp_full_match(trim(shipping_country), \'^[A-Z]{2}$\')'),
-        ('stg_orders', 'status', 'lower(status) in (\'pending\', \'paid\', \'shipped\', \'delivered\', \'cancelled\', \'canceled\', \'refunded\')'),
+        ('stg_orders', 'status', 'lower(status) in (\'pending\', \'paid\', \'shipped\', \'delivered\', \'cancelled\', \'canceled\', \'returned\', \'refunded\')'),
     ]
     standard_values = 0
     checked_values = 0
     for table, column, condition in checks:
-        try:
-            row = reader.execute_scalar(
-                f'Select sum(case when {condition} then 1 else 0 end), count(*) '
-                f'from staging."{table}" where "{column}" is not null'
-            )
-            if row:
-                standard_values += int(row[0] or 0)
-                checked_values += int(row[1] or 0)
-        except Exception:
-            continue
+        row = reader.execute_scalar(
+            f'Select sum(case when {condition} then 1 else 0 end), count(*) '
+            f'from staging."{table}" where "{column}" is not null'
+        )
+        valid_count = int(row[0] or 0) if row else 0
+        checked_count = int(row[1] or 0) if row else 0
+        standard_values += valid_count
+        checked_values += checked_count
+        drilldowns.append(("QUA_05", f"{table}.{column}", pct(valid_count, checked_count)))
 
-    return {
+    return ({
         "QUA_03": pct(duplicate_rows, total_rows) if total_rows else None,
         "QUA_04": pct(orphan_rows, child_rows) if child_rows else None,
         "QUA_05": pct(standard_values, checked_values) if checked_values else None,
-    }
+    }, drilldowns)
 
 
-EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
-PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?){2,4}\d")
+def collect_quality(reader: Optional[DataReader]) -> dict[str, Optional[float]]:
+    values, _ = collect_quality_details(reader)
+    return values
+
+
 PII_NAME_RE = re.compile(r"(?i)\b(birth(?:day|_date)?|phone|email|address|postal|first_name|last_name)\b")
 
 
-def collect_pii_text(reader: Optional[DataReader]) -> Optional[float]:
+def create_pii_analyzer():
+    try:
+        from presidio_analyzer import AnalyzerEngine
+        from presidio_analyzer.nlp_engine import NlpEngineProvider
+    except ImportError as exc:
+        raise RuntimeError(
+            "presidio-analyzer is required to scan free-text PII; install requirements.txt"
+        ) from exc
+    provider = NlpEngineProvider(nlp_configuration={
+        "nlp_engine_name": "spacy",
+        "models": [{"lang_code": "en", "model_name": "en_core_web_sm"}],
+    })
+    return AnalyzerEngine(
+        nlp_engine=provider.create_engine(),
+        supported_languages=["en"],
+    )
+
+
+def collect_pii_text_details(
+    reader: Optional[DataReader], analyzer=None,
+) -> tuple[Optional[float], list[tuple[str, Optional[float]]]]:
     if reader is None:
-        return None
+        return None, []
     con = reader._con
     if con is None:
         con = reader.connect()
-    try:
-        records = con.execute(
-            'select coalesce(message, \'\') || \' \' || coalesce(agent_notes, \'\') '
-            'from staging."stg_support_tickets"'
-        ).fetchall()
-    except Exception:
-        return None
+    records = con.execute(
+        'select coalesce(message, \'\'), coalesce(agent_notes, \'\') '
+        'from staging."stg_support_tickets"'
+    ).fetchall()
     if not records:
-        return None
-    pii_records = sum(
-        1 for (text,) in records
-        if EMAIL_RE.search(text or "") or PHONE_RE.search(text or "")
-    )
-    return pct(pii_records, len(records))
+        return None, []
+    if analyzer is None:
+        analyzer = create_pii_analyzer()
+    fields = {"message": [], "agent_notes": []}
+    entity_counts = {"message": 0, "agent_notes": 0}
+    for message, notes in records:
+        message_entities = analyzer.analyze(
+            text=message or "", language="en",
+            entities=["PERSON", "PHONE_NUMBER", "EMAIL_ADDRESS", "DATE_TIME"],
+        )
+        notes_entities = analyzer.analyze(
+            text=notes or "", language="en",
+            entities=["PERSON", "PHONE_NUMBER", "EMAIL_ADDRESS", "DATE_TIME"],
+        )
+        fields["message"].append(bool(message_entities))
+        fields["agent_notes"].append(bool(notes_entities))
+        entity_counts["message"] += len(message_entities)
+        entity_counts["agent_notes"] += len(notes_entities)
+    total_fields = sum(len(values) for values in fields.values())
+    pii_fields = sum(sum(values) for values in fields.values())
+    drilldowns = [
+        ("stg_support_tickets." + column, float(count))
+        for column, count in entity_counts.items()
+    ]
+    return pct(pii_fields, total_fields), drilldowns
+
+
+def collect_pii_text(reader: Optional[DataReader], analyzer=None) -> Optional[float]:
+    value, _ = collect_pii_text_details(reader, analyzer)
+    return value
 
 
 def collect_fre2(governance_db: Path) -> float:
@@ -315,7 +387,12 @@ def collect_fre2(governance_db: Path) -> float:
     return max(0.0, (datetime.now(timezone.utc).replace(tzinfo=None) - latest).total_seconds() / 3600)
 
 
-def collect_all(args) -> dict[str, tuple[Optional[float], Optional[float], Optional[float], dict]]:
+def collect_all_details(
+    args,
+) -> tuple[
+    dict[str, tuple[Optional[float], Optional[float], Optional[float], dict]],
+    list[tuple[str, str, Optional[float]]],
+]:
     manifest = read_json(args.manifest)
     catalog = read_json(args.catalog)
     run_results = read_json(args.run_results)
@@ -331,7 +408,8 @@ def collect_all(args) -> dict[str, tuple[Optional[float], Optional[float], Optio
     # PII_01 is reported as classification coverage, not free-text scan.
     values["PII_01"] = (None, None, metadata.get("PII_01"), {})
     values["QUA_01"] = (None, None, collect_dbt_tests(run_results), {})
-    values["QUA_02"] = (None, None, collect_gx(args.gx_results), {})
+    gx_value, gx_drilldowns = collect_gx_details(args.gx_results)
+    values["QUA_02"] = (None, None, gx_value, {})
     values["FRE_01"] = (None, None, collect_freshness(sources), {})
     values["FRE_02"] = (None, None, collect_fre2(args.db), {})
 
@@ -341,11 +419,27 @@ def collect_all(args) -> dict[str, tuple[Optional[float], Optional[float], Optio
     elif args.data_db and args.data_db.exists():
         reader = DataReader(args.data_db)
 
-    quality = collect_quality(reader)
+    quality, quality_drilldowns = collect_quality_details(reader)
     for kpi_id, value in quality.items():
         values[kpi_id] = (None, None, value, {})
-    values["PII_03"] = (None, None, collect_pii_text(reader), {})
+    pii_value, pii_drilldowns = collect_pii_text_details(reader)
+    values["PII_03"] = (None, None, pii_value, {})
 
+    drilldowns = [
+        ("QUA_02", scope, value) for scope, value in gx_drilldowns
+    ]
+    drilldowns.extend(
+        (kpi_id, scope, value)
+        for kpi_id, scope, value in quality_drilldowns
+    )
+    drilldowns.extend(
+        ("PII_03", scope, value) for scope, value in pii_drilldowns
+    )
+    return values, drilldowns
+
+
+def collect_all(args) -> dict[str, tuple[Optional[float], Optional[float], Optional[float], dict]]:
+    values, _ = collect_all_details(args)
     return values
 
 
@@ -365,19 +459,27 @@ def collect_model_drilldowns(manifest: dict, run_results: dict) -> list[tuple[st
             rows.append(("DOC_02", model, pct(documented, len(columns))))
         detected = []
         tagged = 0
+        is_mart = is_analytics_model(node)
         for column_name, column in columns.items():
-            is_detected = PII_NAME_RE.search(column_name) is not None or (column.get("meta") or {}).get("pii") is True
+            column_meta = column.get("meta") or {}
+            is_detected = PII_NAME_RE.search(column_name) is not None or column_meta.get("pii") is True
             if is_detected:
                 detected.append(column_name)
-                if (column.get("meta") or {}).get("pii") is True:
+                is_tagged = has_pii_classification(column_meta)
+                if is_tagged:
                     tagged += 1
+                rows.append(("PII_01", f"{model}.{column_name}", 100.0 if is_tagged else 0.0))
+                if is_analytics_model(node) and not column_meta.get("masking"):
+                    rows.append(("PII_02", f"{model}.{column_name}", 1.0))
         if detected:
             rows.append(("PII_01", model, pct(tagged, len(detected))))
-        is_mart = "mart" in str(node.get("path") or "").lower() or "marts" in str(node.get("schema") or "").lower()
         if is_mart:
             unprotected = sum(
-                1 for column in columns.values()
-                if (column.get("meta") or {}).get("pii") is True
+                1 for column_name, column in columns.items()
+                if (
+                    (column.get("meta") or {}).get("pii") is True
+                    or PII_NAME_RE.search(column_name) is not None
+                )
                 and not (column.get("meta") or {}).get("masking")
             )
             rows.append(("PII_02", model, float(unprotected)))
@@ -422,7 +524,7 @@ def main() -> int:
     if cmd_load(LoadArgs()) != 0:
         return 1
 
-    values = collect_all(args)
+    values, scoped_drilldowns = collect_all_details(args)
     collected_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     manifest = read_json(args.manifest)
@@ -451,9 +553,12 @@ def main() -> int:
         ))
         inserted += 1
 
-    for kpi_id, model, value in collect_model_drilldowns(manifest, run_results):
+    drilldowns = collect_model_drilldowns(manifest, run_results)
+    drilldowns.extend(scoped_drilldowns)
+    for kpi_id, model, value in drilldowns:
+        scope_type = "column" if "." in model or " -> " in model else "model"
         rows.append((
-            args.metric_date, args.run_id, kpi_id, "model", model,
+            args.metric_date, args.run_id, kpi_id, scope_type, model,
             None, None, value, collected_at,
         ))
         inserted += 1
