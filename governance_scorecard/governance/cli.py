@@ -90,20 +90,51 @@ def cmd_load(args) -> int:
     if cmd_validate(args):
         return 1
     con = duckdb.connect(args.db)
-    con.execute(CONTRACT.read_text(encoding="utf-8"))
-    con.execute("DELETE FROM governance.dim_kpi")
+    contract_sql = CONTRACT.read_text(encoding="utf-8")
+    if Path(args.db).stem.lower() != "governance":
+        contract_sql = contract_sql.replace("governance.governance.", "governance.")
+    con.execute(contract_sql)
+    dim_table = "governance.governance.dim_kpi" if Path(args.db).stem.lower() == "governance" else "governance.dim_kpi"
+    con.execute(f"DELETE FROM {dim_table}")
     for k in load_registry().values():
         a = k.acts_when_red
         con.execute(
-            "INSERT INTO governance.dim_kpi VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            f"INSERT INTO {dim_table} VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             [k.id, k.name, k.dimension, k.definition, k.formula, k.unit, k.direction,
              float(k.target), float(k.warn), k.owner, k.source, k.frequency, k.drill_down,
              a["first_responder"], a["action"], a["sla_days"], a["escalate_to"], a["escalate_after_days"]],
         )
-    n = con.execute("SELECT count(*) FROM governance.dim_kpi").fetchone()[0]
+    n = con.execute(f"SELECT count(*) FROM {dim_table}").fetchone()[0]
     print(f"Loaded {n} KPIs into {args.db}")
     con.close()
     return 0
+
+
+def cmd_collect(args) -> int:
+    from scripts.collect_metrics import main as collect_main
+
+    argv = ["--db", args.db]
+    if args.data_db:
+        argv += ["--data-db", args.data_db]
+    if args.manifest:
+        argv += ["--manifest", args.manifest]
+    if args.run_results:
+        argv += ["--run-results", args.run_results]
+    if args.sources:
+        argv += ["--sources", args.sources]
+    if args.gx_results:
+        argv += ["--gx-results", args.gx_results]
+    return collect_main_from_argv(collect_main, argv)
+
+
+def collect_main_from_argv(collect_main, argv) -> int:
+    import sys
+    original = sys.argv
+    try:
+        sys.argv = [original[0]] + argv
+        return collect_main()
+    finally:
+        sys.argv = original
 
 
 def main(argv=None) -> int:
@@ -114,6 +145,14 @@ def main(argv=None) -> int:
     s = sub.add_parser("load")
     s.add_argument("--db", default=str(ROOT / "governance.duckdb"))
     s.set_defaults(fn=cmd_load)
+    c = sub.add_parser("collect")
+    c.add_argument("--db", default=str(ROOT / "governance.duckdb"))
+    c.add_argument("--data-db")
+    c.add_argument("--manifest")
+    c.add_argument("--run-results")
+    c.add_argument("--sources")
+    c.add_argument("--gx-results")
+    c.set_defaults(fn=cmd_collect)
     args = p.parse_args(argv)
     return args.fn(args)
 

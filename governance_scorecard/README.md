@@ -23,6 +23,8 @@ pip install -r requirements-governance.txt
 python -m governance.cli validate                 # check the registry
 python -m governance.cli catalog                  # regenerate docs/kpi_catalog.md
 python -m governance.cli load                     # create governance.duckdb tables + load dim_kpi
+python -m governance.cli collect --data-db ../dbt/shopfast.duckdb
+                                                  # collect daily dbt/quality metrics
 python scripts/seed_demo_metrics.py               # optional: demo data
 pytest -q
 ```

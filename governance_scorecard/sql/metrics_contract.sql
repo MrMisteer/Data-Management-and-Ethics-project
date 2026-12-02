@@ -2,10 +2,10 @@
 -- Data contract of the governance metrics store (DuckDB file: governance.duckdb)
 -- Owner & Lead defines it, Custodian fills kpi_metrics, Dashboard reads it.
 -- =============================================================================
-CREATE SCHEMA IF NOT EXISTS governance;
+CREATE SCHEMA IF NOT EXISTS governance.governance;
 
 -- 1) KPI dimension: loaded from governance/kpi_definitions.yml (python -m governance.cli load)
-CREATE TABLE IF NOT EXISTS governance.dim_kpi (
+CREATE TABLE IF NOT EXISTS governance.governance.dim_kpi (
     kpi_id              VARCHAR PRIMARY KEY,
     name                VARCHAR NOT NULL,
     dimension           VARCHAR NOT NULL,
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS governance.dim_kpi (
 --    scope_type = 'column' -> optional, finer drill-down (scope_name = 'table.column')
 --    value is in the unit of the KPI (pct 0-100, hours, count).
 --    value = 100 * numerator / denominator for pct KPIs (numerator/denominator kept for audit).
-CREATE TABLE IF NOT EXISTS governance.kpi_metrics (
+CREATE TABLE IF NOT EXISTS governance.governance.kpi_metrics (
     metric_date  DATE        NOT NULL,
     run_id       VARCHAR     NOT NULL,             -- one id per pipeline execution
     kpi_id       VARCHAR     NOT NULL,             -- FK -> dim_kpi.kpi_id
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS governance.kpi_metrics (
 );
 
 -- 3) Dashboard view: status is computed from the targets in dim_kpi.
-CREATE OR REPLACE VIEW governance.v_kpi_status AS
+CREATE OR REPLACE VIEW governance.governance.v_kpi_status AS
 SELECT
     m.metric_date, m.kpi_id, d.name, d.dimension, d.unit, d.direction, d.target, d.warn,
     d.owner_role, m.scope_type, m.scope_name, m.numerator, m.denominator, m.value,
@@ -58,5 +58,5 @@ SELECT
         WHEN d.direction = 'lower_is_better'  AND m.value <= d.warn   THEN 'amber'
         ELSE 'red'
     END AS status
-FROM governance.kpi_metrics m
-JOIN governance.dim_kpi d USING (kpi_id);
+FROM governance.governance.kpi_metrics m
+JOIN governance.governance.dim_kpi d USING (kpi_id);
